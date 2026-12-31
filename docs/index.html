@@ -116,13 +116,14 @@
         font-size: 13.5px;
         font-weight: 550;
         color: rgba(18, 18, 18, 0.78);
+        white-space: nowrap;
       }
 
       .nav-links a:hover {
         color: var(--ink);
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 860px) {
         .nav-links {
           display: none;
         }
@@ -338,6 +339,15 @@
       @keyframes pulse {
         0%, 100% { transform: scale(1); opacity: 1; }
         50% { transform: scale(1.28); opacity: 0.55; }
+      }
+
+      @media (max-width: 640px) {
+        .mac-menubar {
+          display: none;
+        }
+        .mac-notch {
+          min-width: 196px;
+        }
       }
 
       .mac-window {
