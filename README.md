@@ -46,6 +46,7 @@
 </details>
 
 ### Videos
+- **Pro Launch Film (22s, with real app footage):** [vaani-launch-pro.mp4](https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-launch-pro.mp4) (`3.7 MB`, 1080p)
 - **Desktop App UI Walkthrough (All Tabs):** [vaani-desktop-app-walkthrough.mp4](https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-desktop-app-walkthrough.mp4) (`898 KB`, 17s)
 - **Live Website Walkthrough (Interactive Demo):** [vaani-site-walkthrough.mp4](https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-site-walkthrough.mp4) (`4.7 MB`)
 - **Landscape `16:9` (YouTube / X / LinkedIn):** [vaani-launch-16x9.mp4](https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-launch-16x9.mp4) (`2.7 MB`, 15s)
