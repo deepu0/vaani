@@ -1,0 +1,24 @@
+node_modules/
+out/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Built native binaries & downloaded models (never commit large weights!)
+resources/bin/
+sidecar/vaani-asr/target/
+third_party/
+
+# Local user data
+*.db
+*.db-shm
+*.db-wal
+vaani-store.json
+*.wav
+*.aiff
+*.tzf
+*.tzf.gz
+*.onnx
+*.onnx.gz
+*.bin.gz
