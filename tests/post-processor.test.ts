@@ -81,18 +81,18 @@ describe('cleanTranscript', () => {
   })
 
   it('transliterates Devanagari Hindi to natural Romanized Hinglish', () => {
-    const out = cleanTranscript('जब से देखा है फिगर तुम्हारा.', {
+    const out = cleanTranscript('कल सुबह दस बजे मीटिंग है.', {
       removeFillers: true,
       romanizeHindi: true,
       dictionary: [],
       snippets: []
     })
-    expect(out).toBe('Jab se dekha hai figure tumhara.')
+    expect(out).toBe('Kal subah das baje meeting hai.')
   })
 
   it('keeps English intact while Romanizing mixed Hinglish sentences', () => {
     const out = cleanTranscript(
-      "देखो मेरा मन है बहुत घूमने का, I don't want to घूमना, right because I love traveling, I love you.",
+      'आज काम बहुत अच्छा रहा, I finished the frontend roadmap and sent the अपडेट.',
       {
         removeFillers: true,
         romanizeHindi: true,
@@ -101,7 +101,7 @@ describe('cleanTranscript', () => {
       }
     )
     expect(out).toBe(
-      "Dekho mera man hai bahut ghoomne ka, I don't want to ghoomna, right because I love traveling, I love you."
+      'Aaj kaam bahut accha raha, I finished the frontend roadmap and sent the update.'
     )
   })
 
