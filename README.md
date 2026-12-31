@@ -5,9 +5,19 @@
 > **Zero cloud. Zero subscriptions. Zero telemetry.** Everything runs locally on your Mac.
 
 <p align="left">
+  <a href="https://github.com/deepu0/vaani/releases/download/v0.2.0/Vaani-0.1.0-arm64.dmg">
+    <img src="https://img.shields.io/badge/Download_for_Mac-.dmg_(Apple_Silicon)-121212?style=for-the-badge&logo=apple&logoColor=white" alt="Download Vaani DMG for Mac" />
+  </a>
+  &nbsp;
+  <a href="https://deepu0.github.io/vaani/#try-live">
+    <img src="https://img.shields.io/badge/Try_Live_in_Browser-WebAssembly-2563eb?style=for-the-badge" alt="Try Vaani live in browser" />
+  </a>
+</p>
+
+<p align="left">
   <a href="https://deepu0.github.io/vaani/"><strong>Landing Page</strong></a> ·
-  <a href="https://deepu0.github.io/vaani/try/"><strong>Try Live in Browser (WASM)</strong></a> ·
-  <a href="https://github.com/deepu0/vaani/releases/latest"><strong>Download macOS DMG</strong></a> ·
+  <a href="https://deepu0.github.io/vaani/try/"><strong>Full-Screen Demo</strong></a> ·
+  <a href="https://github.com/deepu0/vaani/releases"><strong>All Releases</strong></a> ·
   <a href="https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-launch-16x9.mp4"><strong>Launch Video (16:9)</strong></a> ·
   <a href="https://github.com/deepu0/vaani/releases/download/v0.2.0/vaani-launch-9x16.mp4"><strong>Vertical Reel (9:16)</strong></a>
 </p>
@@ -54,7 +64,9 @@
 ---
 
 ## Download (Pre-built macOS Installer)
-Download the latest `Vaani-*.dmg` from **[GitHub Releases](https://github.com/deepu0/vaani/releases/latest)**, drag **Vaani** into **Applications**, and launch it.
+**[⬇ Direct 1-Click Download: Vaani.dmg (Apple Silicon, v0.2.0)](https://github.com/deepu0/vaani/releases/download/v0.2.0/Vaani-0.1.0-arm64.dmg)** · [All Releases](https://github.com/deepu0/vaani/releases)
+
+Drag **Vaani** into **Applications**, and launch it.
 
 > Because releases are currently unsigned (ad-hoc), if macOS shows a Gatekeeper warning on first open, run once in Terminal:
 > ```bash
