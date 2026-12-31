@@ -12,6 +12,14 @@
 - **Botless Notetaker:** Records your mic (**`You`**) + macOS `ScreenCaptureKit` system audio (**`Others`**), saves to local **SQLite + FTS5** with folders & instant full-text search, and generates Overview + Action Items offline (with optional local **Ollama `llama3.2:3b`** enhancement).
 - **Dictionary & Snippets:** Fix recurring names/jargon and expand short voice triggers into links or text.
 
+## Download (Pre-built macOS Installer)
+Download the latest `Vaani-*.dmg` from **[GitHub Releases](https://github.com/deepu0/vaani/releases)**, drag **Vaani** into **Applications**, and launch it.
+
+> Because releases are currently unsigned (ad-hoc), if macOS shows a Gatekeeper warning on first open, run once in Terminal:
+> ```bash
+> xattr -cr /Applications/Vaani.app
+> ```
+
 ## Requirements (Build from Source)
 - macOS (Apple Silicon `arm64` recommended)
 - **Node.js 22+** & **pnpm**
