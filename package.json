@@ -1,6 +1,6 @@
 {
   "name": "vaani",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Vaani — 100% offline speech-to-text desktop app powered by Telegram TinyASR",
   "author": "Vaani",
   "license": "MIT",
