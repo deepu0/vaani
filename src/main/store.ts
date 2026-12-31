@@ -25,7 +25,10 @@ const DEFAULT_SETTINGS: VaaniSettings = {
   restoreClipboard: true,
   liveStream: true,
   launchAtLogin: false,
-  onboardingCompleted: false
+  onboardingCompleted: false,
+  geminiApiKey: '',
+  useGeminiCleanup: false,
+  autoDetectMeetings: true
 }
 
 const DEFAULT_DATA: PersistedData = {

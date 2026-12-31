@@ -31,8 +31,15 @@ export default function NotetakerView() {
   const [targetFolder, setTargetFolder] = useState('General')
   const [summarizing, setSummarizing] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [liveSegments, setLiveSegments] = useState<Array<{ speaker: 'You' | 'Others'; text: string }>>([])
 
   const recorderRef = useRef(new PcmAudioRecorder())
+
+  useEffect(() => {
+    return window.vaani.onNotetakerLiveSegment((seg) => {
+      setLiveSegments((prev) => [...prev, seg])
+    })
+  }, [])
 
   const loadNotes = useCallback(async (q = search, f = selectedFolder) => {
     const res = await window.vaani.listNotes(q, f)
@@ -59,13 +66,17 @@ export default function NotetakerView() {
 
   const handleStart = async () => {
     try {
-      const res = await window.vaani.notetakerStart()
-      await recorderRef.current.start()
+      setLiveSegments([])
+      const res = await window.vaani.notetakerStart(targetFolder)
+      await recorderRef.current.start(
+        undefined,
+        (pcm16) => window.vaani.notetakerChunk(pcm16)
+      )
       setRecording(true)
       setStatusMsg(
         res.systemAudio
-          ? 'Recording mic (You) + system audio (Others) locally…'
-          : res.warning ?? 'Recording mic (You) locally…'
+          ? 'Recording mic (You) + system audio (Others) · saving live to disk…'
+          : res.warning ?? 'Recording mic (You) · saving live to disk…'
       )
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Could not start recording')
@@ -172,6 +183,15 @@ export default function NotetakerView() {
           <button className="btn btn-sm" onClick={() => setStatusMsg(null)}>
             Dismiss
           </button>
+        </div>
+      )}
+
+      {recording && liveSegments.length > 0 && (
+        <div className="card" style={{ marginBottom: 12, maxHeight: 130, overflowY: 'auto', padding: '10px 14px' }}>
+          <div className="stat-label" style={{ marginBottom: 4 }}>Live Transcript (You)</div>
+          {liveSegments.slice(-4).map((seg, i) => (
+            <div key={i} style={{ fontSize: 13, lineHeight: 1.5 }}>{seg.text}</div>
+          ))}
         </div>
       )}
 

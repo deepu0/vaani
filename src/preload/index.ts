@@ -36,9 +36,22 @@ const api: VaaniAPI = {
   updateNote: (id, patch) => ipcRenderer.invoke('vaani:notes-update', id, patch),
   deleteNote: (id: string) => ipcRenderer.invoke('vaani:notes-delete', id),
   summarizeNote: (id: string) => ipcRenderer.invoke('vaani:notes-summarize', id),
-  notetakerStart: () => ipcRenderer.invoke('vaani:notetaker-start'),
+  notetakerStart: (folder?: string) => ipcRenderer.invoke('vaani:notetaker-start', folder),
+  notetakerChunk: (pcm16: ArrayBuffer) => ipcRenderer.send('vaani:notetaker-chunk', pcm16),
   notetakerStop: (micPcm: ArrayBuffer, durationMs: number, folder?: string) =>
     ipcRenderer.invoke('vaani:notetaker-stop', micPcm, durationMs, folder),
+  testGeminiKey: (apiKey: string) => ipcRenderer.invoke('vaani:gemini-test', apiKey),
+  openExternal: (url: string) => ipcRenderer.invoke('vaani:open-external', url),
+  onMeetingDetected: (cb) => {
+    const handler = (_e: unknown, ev: { appName: string; detectedAt: number }) => cb(ev)
+    ipcRenderer.on('vaani:meeting-detected', handler)
+    return () => ipcRenderer.removeListener('vaani:meeting-detected', handler)
+  },
+  onNotetakerLiveSegment: (cb) => {
+    const handler = (_e: unknown, seg: { speaker: 'You' | 'Others'; text: string; timestampSec?: number }) => cb(seg)
+    ipcRenderer.on('vaani:notetaker-live-seg', handler)
+    return () => ipcRenderer.removeListener('vaani:notetaker-live-seg', handler)
+  },
   onPillState: (cb) => {
     const handler = (_e: unknown, state: PillStatePayload) => cb(state)
     ipcRenderer.on('vaani:pill-state', handler)

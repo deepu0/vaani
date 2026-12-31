@@ -234,7 +234,9 @@ export class NotetakerStore {
 
   updateNote(
     id: string,
-    patch: Partial<Pick<MeetingNote, 'title' | 'folder' | 'overview' | 'actionItems'>>
+    patch: Partial<
+      Pick<MeetingNote, 'title' | 'folder' | 'overview' | 'actionItems' | 'segments' | 'durationMs'>
+    >
   ): MeetingNote | null {
     const existing = this.getNote(id)
     if (!existing) return null
@@ -245,6 +247,8 @@ export class NotetakerStore {
       folder: patch.folder !== undefined ? patch.folder.trim() || 'General' : existing.folder,
       overview: patch.overview !== undefined ? patch.overview : existing.overview,
       actionItems: patch.actionItems !== undefined ? patch.actionItems : existing.actionItems,
+      segments: patch.segments !== undefined ? patch.segments : existing.segments,
+      durationMs: patch.durationMs !== undefined ? patch.durationMs : existing.durationMs,
       updatedAt: Date.now()
     }
     const transcriptText = updated.segments.map((s) => `${s.speaker}: ${s.text}`).join('\n')
@@ -252,7 +256,7 @@ export class NotetakerStore {
     this.db
       .prepare(
         `UPDATE notes
-         SET title = ?, folder = ?, overview = ?, action_items = ?, updated_at = ?
+         SET title = ?, folder = ?, overview = ?, action_items = ?, segments_json = ?, transcript_text = ?, duration_ms = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -260,6 +264,9 @@ export class NotetakerStore {
         updated.folder,
         updated.overview,
         JSON.stringify(updated.actionItems),
+        JSON.stringify(updated.segments),
+        transcriptText,
+        updated.durationMs,
         updated.updatedAt,
         updated.id
       )

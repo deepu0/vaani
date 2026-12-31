@@ -35,6 +35,9 @@ export default function App() {
   const [snipExpansion, setSnipExpansion] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [geminiDraft, setGeminiDraft] = useState('')
+  const [geminiStatus, setGeminiStatus] = useState<string | null>(null)
+  const [meetingPrompt, setMeetingPrompt] = useState<{ appName: string } | null>(null)
 
   const recorderRef = useRef(new PcmAudioRecorder())
   const streamingRef = useRef(false)
@@ -42,11 +45,15 @@ export default function App() {
   const refresh = useCallback(async () => {
     const data = await window.vaani.getSnapshot()
     setSnapshot(data)
+    setGeminiDraft((prev) => (prev === '' ? data.settings.geminiApiKey : prev))
   }, [])
 
   useEffect(() => {
     refresh()
     const offSnap = window.vaani.onSnapshotChanged(() => refresh())
+    const offMeeting = window.vaani.onMeetingDetected((ev) => {
+      setMeetingPrompt({ appName: ev.appName })
+    })
     const offProg = window.vaani.onDownloadProgress((p) => {
       setDownloads((prev) => ({ ...prev, [p.modelId]: p }))
     })
@@ -101,6 +108,7 @@ export default function App() {
     })
     return () => {
       offSnap()
+      offMeeting()
       offProg()
       offToggle()
     }
@@ -214,6 +222,27 @@ export default function App() {
       </aside>
 
       <main className="main">
+        {meetingPrompt && (
+          <div className="banner" style={{ marginBottom: 16 }}>
+            <span style={{ fontSize: 13 }}>
+              <strong>{meetingPrompt.appName}</strong> detected — want to start Notetaker?
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setMeetingPrompt(null)
+                  setTab('notetaker')
+                }}
+              >
+                Open Notetaker
+              </button>
+              <button className="btn btn-sm" onClick={() => setMeetingPrompt(null)}>
+                Ignore
+              </button>
+            </div>
+          </div>
+        )}
         {tab === 'home' && (
           <>
             <div className="page-header">
@@ -711,12 +740,90 @@ export default function App() {
                 <label className="toggle">
                   <input
                     type="checkbox"
+                    checked={snapshot.settings.autoDetectMeetings}
+                    onChange={(e) =>
+                      window.vaani.updateSettings({ autoDetectMeetings: e.target.checked })
+                    }
+                  />
+                  Auto-detect meeting apps (Zoom, Teams, Webex, FaceTime) and prompt to start Notetaker
+                </label>
+              </div>
+              <div className="list-item">
+                <label className="toggle">
+                  <input
+                    type="checkbox"
                     checked={snapshot.settings.launchAtLogin}
                     onChange={(e) =>
                       window.vaani.updateSettings({ launchAtLogin: e.target.checked })
                     }
                   />
                   Launch Vaani automatically at login
+                </label>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="card-row" style={{ marginBottom: 8 }}>
+                <div>
+                  <strong>Optional AI Polishing (Gemini API Key — Free Tier Recommended)</strong>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                    Leave blank to stay 100% offline. Paste a free Gemini key for smarter dictation
+                    cleaning &amp; richer meeting summaries (stored only on your Mac).
+                  </div>
+                </div>
+                <button
+                  className="btn btn-sm"
+                  onClick={() =>
+                    void window.vaani.openExternal('https://aistudio.google.com/apikey')
+                  }
+                >
+                  Get free key
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <input
+                  className="input"
+                  type="password"
+                  placeholder="Paste Gemini API key (AIza…)"
+                  value={geminiDraft}
+                  onChange={(e) => setGeminiDraft(e.target.value)}
+                />
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={async () => {
+                    await window.vaani.updateSettings({ geminiApiKey: geminiDraft.trim() })
+                    setGeminiStatus(geminiDraft.trim() ? 'Saved locally!' : 'Key cleared.')
+                  }}
+                >
+                  Save
+                </button>
+                <button
+                  className="btn btn-sm"
+                  disabled={!geminiDraft.trim()}
+                  onClick={async () => {
+                    setGeminiStatus('Testing…')
+                    const res = await window.vaani.testGeminiKey(geminiDraft)
+                    setGeminiStatus(res.ok ? 'Key works!' : res.error ?? 'Invalid key')
+                  }}
+                >
+                  Test
+                </button>
+              </div>
+              {geminiStatus && (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                  {geminiStatus}
+                </div>
+              )}
+              <div className="list-item" style={{ paddingBottom: 0, borderBottom: 0 }}>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={snapshot.settings.useGeminiCleanup}
+                    onChange={(e) =>
+                      window.vaani.updateSettings({ useGeminiCleanup: e.target.checked })
+                    }
+                  />
+                  Use Gemini to polish dictated text (sends transcript only when enabled)
                 </label>
               </div>
             </div>

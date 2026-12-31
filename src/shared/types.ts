@@ -42,6 +42,9 @@ export interface VaaniSettings {
   liveStream: boolean
   launchAtLogin: boolean
   onboardingCompleted: boolean
+  geminiApiKey: string
+  useGeminiCleanup: boolean
+  autoDetectMeetings: boolean
 }
 
 export interface PermissionStatus {
@@ -120,12 +123,17 @@ export interface VaaniAPI {
   ) => Promise<MeetingNote | null>
   deleteNote: (id: string) => Promise<boolean>
   summarizeNote: (id: string) => Promise<{ ok: boolean; note?: MeetingNote; usedOllama?: boolean; error?: string }>
-  notetakerStart: () => Promise<{ ok: boolean; systemAudio: boolean; warning?: string }>
+  notetakerStart: (folder?: string) => Promise<{ ok: boolean; meetingId?: string; systemAudio: boolean; warning?: string }>
+  notetakerChunk: (pcm16: ArrayBuffer) => void
   notetakerStop: (
     micPcm: ArrayBuffer,
     durationMs: number,
     folder?: string
   ) => Promise<{ ok: boolean; note?: MeetingNote; error?: string }>
+  testGeminiKey: (apiKey: string) => Promise<{ ok: boolean; error?: string }>
+  openExternal: (url: string) => Promise<void>
+  onMeetingDetected: (cb: (ev: { appName: string; detectedAt: number }) => void) => () => void
+  onNotetakerLiveSegment: (cb: (seg: TranscriptSegment) => void) => () => void
   onPillState: (cb: (state: PillStatePayload) => void) => () => void
   onDownloadProgress: (cb: (progress: ModelDownloadProgress) => void) => () => void
   onSnapshotChanged: (cb: () => void) => () => void

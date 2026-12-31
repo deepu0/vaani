@@ -11,10 +11,12 @@ import {
   Tray
 } from 'electron'
 import { spawn, type ChildProcess } from 'child_process'
-import { existsSync, readFileSync, unlinkSync } from 'fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { AsrBridge, type AsrResult, type StreamHandle } from './asr-bridge'
+import { polishWithGemini, summarizeWithGemini, testGeminiKey } from './gemini'
+import { MeetingDetector } from './meeting-detector'
 import { ModelManager } from './model-manager'
 import { generateDeterministicSummary, NotetakerStore } from './notetaker-store'
 import { cleanTranscript } from './post-processor'
@@ -40,10 +42,15 @@ let streamRawParts: string[] = []
 let streamLivePartial = ''
 let sckProc: ChildProcess | null = null
 let sckWavPath: string | null = null
+let activeMeetingId: string | null = null
+let activeMeetingDir: string | null = null
+let activeMeetingStream: StreamHandle | null = null
+let activeMeetingSegments: TranscriptSegment[] = []
 
 const store = new LocalStore()
 const models = new ModelManager()
 const asr = new AsrBridge()
+const detector = new MeetingDetector()
 let notesStore: NotetakerStore | null = null
 
 function getNotesStore(): NotetakerStore {
@@ -184,8 +191,23 @@ function setupIpc(): void {
     if (patch.launchAtLogin !== undefined && process.platform === 'darwin') {
       app.setLoginItemSettings({ openAtLogin: updated.launchAtLogin })
     }
+    if (patch.autoDetectMeetings !== undefined) {
+      if (updated.autoDetectMeetings) {
+        detector.start((ev) => mainWindow?.webContents.send('vaani:meeting-detected', ev))
+      } else {
+        detector.stop()
+      }
+    }
     notifySnapshotChanged()
     return updated
+  })
+
+  ipcMain.handle('vaani:gemini-test', (_e, apiKey: string) => testGeminiKey(apiKey))
+  ipcMain.handle('vaani:open-external', (_e, url: string) => {
+    if (url.startsWith('https://')) {
+      return shell.openExternal(url)
+    }
+    return Promise.resolve()
   })
 
   ipcMain.handle('vaani:download-model', async (_e, modelId: string) => {
@@ -400,7 +422,22 @@ function setupIpc(): void {
     if (!note) return { ok: false, error: 'Note not found' }
 
     const transcript = note.segments.map((s) => `${s.speaker}: ${s.text}`).join('\n')
-    // Try optional local Ollama first (on-demand, zero RAM when idle)
+    const settings = store.getSettings()
+
+    // 1. Try user's BYOK Gemini API key first (free generous tier, recommended)
+    if (settings.geminiApiKey.trim()) {
+      const gem = await summarizeWithGemini(settings.geminiApiKey, note.segments)
+      if (gem) {
+        const updated = ns.updateNote(id, {
+          title: gem.title,
+          overview: gem.overview,
+          actionItems: gem.actionItems
+        })
+        return { ok: true, note: updated ?? note, usedOllama: false }
+      }
+    }
+
+    // 2. Try optional local Ollama (on-demand, zero RAM when idle)
     try {
       const prompt = `Summarize this meeting transcript concisely. Return strict JSON with keys: "title" (max 7 words), "overview" (2-3 sentences), "actionItems" (array of strings, max 5).\n\nTranscript:\n${transcript}`
       const res = await fetch('http://127.0.0.1:11434/api/generate', {
@@ -438,19 +475,66 @@ function setupIpc(): void {
     return { ok: true, note: updated ?? note, usedOllama: false }
   })
 
-  ipcMain.handle('vaani:notetaker-start', async () => {
+  ipcMain.handle('vaani:notetaker-start', async (_e, folder?: string) => {
+    const meetingId = `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const meetingDir = join(app.getPath('userData'), 'meetings', meetingId)
+    mkdirSync(meetingDir, { recursive: true })
+    activeMeetingId = meetingId
+    activeMeetingDir = meetingDir
+    activeMeetingSegments = []
+
+    // Start live mic streaming into vaani-asr so segments appear during the call
+    const settings = store.getSettings()
+    const installedPacks = models.listModels().filter((m) => m.installed && m.localPath)
+    const activePack =
+      installedPacks.find((m) => m.id === settings.activeModelId) ?? installedPacks[0]
+    if (activePack?.localPath) {
+      activeMeetingStream?.kill()
+      activeMeetingStream = asr.startStream(activePack.localPath, activePack.languages[0], {
+        onPartial: () => {
+          // live preview optional in Notetaker
+        },
+        onCommit: (rawText) => {
+          const cleaned = cleanTranscript(rawText, {
+            removeFillers: settings.removeFillers,
+            smartCleanup: settings.smartCleanup,
+            romanizeHindi: settings.romanizeHindi,
+            dictionary: store.getDictionary(),
+            snippets: store.getSnippets()
+          })
+          if (!cleaned) return
+          const seg: TranscriptSegment = { speaker: 'You', text: cleaned, timestampSec: 0 }
+          activeMeetingSegments.push(seg)
+          mainWindow?.webContents.send('vaani:notetaker-live-seg', seg)
+        },
+        onError: () => {
+          // fall back to mic.pcm transcription on stop
+        }
+      })
+    }
+
     if (process.platform !== 'darwin') {
-      return { ok: true, systemAudio: false, warning: 'System audio capture is macOS-only; recording mic only.' }
+      return {
+        ok: true,
+        meetingId,
+        systemAudio: false,
+        warning: 'System audio capture is macOS-only; recording mic only.'
+      }
     }
     const sckBin = getSckBinaryPath()
     if (!existsSync(sckBin)) {
-      return { ok: true, systemAudio: false, warning: 'ScreenCaptureKit helper not built; recording mic only.' }
+      return {
+        ok: true,
+        meetingId,
+        systemAudio: false,
+        warning: 'ScreenCaptureKit helper not built; recording mic only.'
+      }
     }
     if (sckProc) {
       try { sckProc.kill('SIGTERM') } catch { /* ignore */ }
       sckProc = null
     }
-    const wavPath = join(tmpdir(), `vaani-sck-${Date.now()}.wav`)
+    const wavPath = join(meetingDir, 'system.wav')
     sckWavPath = wavPath
     try {
       const child = spawn(sckBin, ['--out', wavPath])
@@ -473,20 +557,41 @@ function setupIpc(): void {
         sckProc = null
         return {
           ok: true,
+          meetingId,
           systemAudio: false,
           warning: 'Enable Screen Recording permission for system audio (Others). Recording your mic (You) only.'
         }
       }
-      return { ok: true, systemAudio: true }
+      return { ok: true, meetingId, systemAudio: true }
     } catch {
       sckProc = null
-      return { ok: true, systemAudio: false, warning: 'Could not start system audio; recording mic only.' }
+      return { ok: true, meetingId, systemAudio: false, warning: 'Could not start system audio; recording mic only.' }
     }
+  })
+
+  ipcMain.on('vaani:notetaker-chunk', (_e, pcm16: ArrayBuffer) => {
+    const buf = Buffer.from(pcm16)
+    // Crash-safe disk backup: append raw 16 kHz Int16 PCM continuously
+    if (activeMeetingDir) {
+      try {
+        appendFileSync(join(activeMeetingDir, 'mic.pcm'), buf)
+      } catch {
+        // ignore transient write failure
+      }
+    }
+    activeMeetingStream?.push(buf)
   })
 
   ipcMain.handle(
     'vaani:notetaker-stop',
     async (_e, micPcm: ArrayBuffer, durationMs: number, folder?: string) => {
+      // Stop live mic stream cleanly
+      if (activeMeetingStream) {
+        const stream = activeMeetingStream
+        activeMeetingStream = null
+        await stream.finish()
+      }
+
       // Stop ScreenCaptureKit system audio cleanly if running
       let sysWav: string | null = null
       if (sckProc && sckWavPath) {
@@ -523,21 +628,26 @@ function setupIpc(): void {
         snippets: store.getSnippets()
       }
 
-      const segments: TranscriptSegment[] = []
+      const segments: TranscriptSegment[] = [...activeMeetingSegments]
+      activeMeetingSegments = []
+      activeMeetingId = null
+      activeMeetingDir = null
 
-      // 1. Transcribe Mic ("You")
-      const micRes = await asr.transcribePcm(
-        Buffer.from(micPcm),
-        activePack.localPath,
-        16000,
-        activePack.languages[0]
-      )
-      if (micRes.ok && micRes.text?.trim()) {
-        const cleaned = cleanTranscript(micRes.text, cleanOpts)
-        if (cleaned) segments.push({ speaker: 'You', text: cleaned, timestampSec: 0 })
+      // Fallback: if live stream captured no segments, transcribe buffered mic PCM
+      if (segments.length === 0) {
+        const micRes = await asr.transcribePcm(
+          Buffer.from(micPcm),
+          activePack.localPath,
+          16000,
+          activePack.languages[0]
+        )
+        if (micRes.ok && micRes.text?.trim()) {
+          const cleaned = cleanTranscript(micRes.text, cleanOpts)
+          if (cleaned) segments.push({ speaker: 'You', text: cleaned, timestampSec: 0 })
+        }
       }
 
-      // 2. Transcribe System Audio ("Others") if recorded
+      // Transcribe System Audio ("Others") if recorded
       if (sysWav && existsSync(sysWav)) {
         try {
           const raw = readFileSync(sysWav)
@@ -554,12 +664,20 @@ function setupIpc(): void {
               if (cleaned) segments.push({ speaker: 'Others', text: cleaned, timestampSec: 0 })
             }
           }
-        } finally {
-          try { unlinkSync(sysWav) } catch { /* ignore */ }
+        } catch {
+          // keep mic segments even if system track fails
         }
       }
 
+      // Auto-summarize with Gemini if user configured a key; otherwise offline deterministic
+      const gem = settings.geminiApiKey.trim()
+        ? await summarizeWithGemini(settings.geminiApiKey, segments)
+        : null
+
       const note = getNotesStore().createNote({
+        title: gem?.title,
+        overview: gem?.overview,
+        actionItems: gem?.actionItems,
         folder: folder || 'General',
         segments,
         durationMs
@@ -620,22 +738,26 @@ function setupIpc(): void {
         : settings.activeModelId
 
     const rawText = result.text ?? ''
-    const cleaned = cleanTranscript(rawText, {
-      removeFillers: settings.removeFillers,
-      smartCleanup: settings.smartCleanup,
-      romanizeHindi: settings.romanizeHindi,
-      dictionary: store.getDictionary(),
-      snippets: store.getSnippets()
-    })
+  const cleaned = cleanTranscript(rawText, {
+    removeFillers: settings.removeFillers,
+    smartCleanup: settings.smartCleanup,
+    romanizeHindi: settings.romanizeHindi,
+    dictionary: store.getDictionary(),
+    snippets: store.getSnippets()
+  })
+  const finalOutput =
+    settings.useGeminiCleanup && settings.geminiApiKey.trim() && cleaned
+      ? await polishWithGemini(settings.geminiApiKey, cleaned, settings.romanizeHindi)
+      : cleaned
 
-    if (!cleaned) {
+    if (!finalOutput) {
       sendPillState({ status: 'idle' })
       return { ok: true, text: '' }
     }
 
     store.addHistoryItem({
       id: `t-${Date.now()}`,
-      text: cleaned,
+      text: finalOutput,
       rawText,
       modelId: usedModel,
       durationMs,
@@ -643,20 +765,20 @@ function setupIpc(): void {
     })
     notifySnapshotChanged()
 
-    const injectRes = await injectText(cleaned, {
+    const injectRes = await injectText(finalOutput, {
       autoPaste: settings.autoPaste,
       restoreClipboard: settings.restoreClipboard
     })
 
     if (injectRes.pasted) {
-      sendPillState({ status: 'done', message: 'Pasted', previewText: cleaned })
+      sendPillState({ status: 'done', message: 'Pasted', previewText: finalOutput })
     } else if (injectRes.reason === 'accessibility-missing') {
       sendPillState({ status: 'done', message: 'Copied (allow Accessibility)' })
     } else {
       sendPillState({ status: 'done', message: 'Copied' })
     }
     setTimeout(() => sendPillState({ status: 'idle' }), injectRes.pasted ? 1000 : 1800)
-    return { ok: true, text: cleaned, pasted: injectRes.pasted, reason: injectRes.reason }
+    return { ok: true, text: finalOutput, pasted: injectRes.pasted, reason: injectRes.reason }
   })
 }
 
@@ -683,6 +805,9 @@ app.whenReady().then(() => {
 
   setupIpc()
   registerHotkey(store.getSettings().hotkey)
+  if (store.getSettings().autoDetectMeetings) {
+    detector.start((ev) => mainWindow?.webContents.send('vaani:meeting-detected', ev))
+  }
 })
 
 declare global {
