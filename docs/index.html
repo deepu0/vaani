@@ -853,8 +853,8 @@
       <div class="nav-links">
         <a href="#how">How it works</a>
         <a href="#cleanup">Clean Up</a>
+        <a href="#try-live">Try Live</a>
         <a href="#engine">Privacy</a>
-        <a href="./try/">Try Live</a>
         <a href="#faq">FAQ</a>
       </div>
       <a
@@ -904,8 +904,8 @@
             </svg>
             Download for Mac
           </a>
-          <a href="./try/" class="btn">
-            Try in Browser
+          <a href="#try-live" class="btn">
+            Try Live Below
           </a>
           <a href="https://github.com/deepu0/vaani" class="btn" target="_blank" rel="noreferrer">
             Star on GitHub
@@ -1028,6 +1028,31 @@
             <div class="s-label">AFTER VAANI</div>
             <div class="s-text" id="demo-clean">Kal subah das baje meeting hai.</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Embedded Live Browser Demo (WASM) -->
+      <div class="panel halftone reveal" id="try-live" style="background:linear-gradient(135deg,#c9e6fc 0%,#e7f3fe 100%);border:1px solid rgba(18,18,18,0.08);">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;position:relative;z-index:2;">
+          <div>
+            <div class="eyebrow">Live Demo · WebAssembly</div>
+            <h3 style="margin-bottom:8px;">Try Vaani right here.<br />Zero install.</h3>
+            <p class="lead" style="margin-bottom:0;max-width:560px;">
+              Runs Telegram's <code>tinyasr.wasm</code> completely inside your browser. Download a ~30 MB pack once (cached locally) and speak!
+            </p>
+          </div>
+          <a href="./try/" target="_blank" rel="noreferrer" class="btn btn-sm" style="background:#fff;">
+            Open Full Screen ↗
+          </a>
+        </div>
+        <div style="position:relative;z-index:2;border-radius:18px;overflow:hidden;border:1px solid rgba(18,18,18,0.1);background:#fff;box-shadow:0 18px 44px rgba(18,18,18,0.09);">
+          <iframe
+            src="./try/"
+            title="Vaani Live Browser Demo (TinyASR WASM)"
+            allow="microphone"
+            loading="lazy"
+            style="width:100%;height:560px;border:0;display:block;background:#fff;"
+          ></iframe>
         </div>
       </div>
     </div>
